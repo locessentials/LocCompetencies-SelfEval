@@ -5,6 +5,8 @@ if (main) {
     main.style.visibility = 'hidden';
 }
 
+const EVALUATION_DRAFT_KEY = 'lmcc_evaluation_draft_v1';
+
 // Determine current language
 function getCurrentLanguage() {
     const currentPath = window.location.pathname;
@@ -82,6 +84,55 @@ function safelyUpdateElement(id, text, property = 'textContent') {
 // Helper function to capitalize first letter
 function capitalizeFirstLetter(string) {
     return string.charAt(0).toUpperCase() + string.slice(1);
+}
+
+// Save checked evaluation ratings in sessionStorage across language switches
+function saveEvaluationRatings() {
+    const form = document.getElementById('evaluation-form');
+    if (!form) return;
+
+    const ratings = {};
+    const checkedInputs = form.querySelectorAll('input[type="radio"]:checked');
+    checkedInputs.forEach((input) => {
+        ratings[input.name] = input.value;
+    });
+
+    try {
+        sessionStorage.setItem(EVALUATION_DRAFT_KEY, JSON.stringify(ratings));
+    } catch (error) {
+        console.warn('Could not save evaluation progress:', error);
+    }
+}
+
+// Restore saved evaluation ratings from sessionStorage after form creation
+function restoreEvaluationRatings() {
+    try {
+        const raw = sessionStorage.getItem(EVALUATION_DRAFT_KEY);
+        if (!raw) return;
+
+        const ratings = JSON.parse(raw);
+        if (!ratings || typeof ratings !== 'object') return;
+
+        Object.entries(ratings).forEach(([name, value]) => {
+            const target = document.querySelector(
+                `#evaluation-form input[type="radio"][name="${name}"][value="${value}"]`
+            );
+            if (target) {
+                target.checked = true;
+            }
+        });
+    } catch (error) {
+        console.warn('Could not restore evaluation progress:', error);
+    }
+}
+
+// Clear saved evaluation ratings from sessionStorage
+function clearEvaluationRatings() {
+    try {
+        sessionStorage.removeItem(EVALUATION_DRAFT_KEY);
+    } catch (error) {
+        console.warn('Could not clear evaluation progress:', error);
+    }
 }
 
 // === SHARED DIMENSION STRUCTURE - SINGLE SOURCE OF TRUTH ===
@@ -480,6 +531,7 @@ function setupEventHandlers(strings) {
         resetBtn.addEventListener('click', function() {
             // Reset form
             if (evaluationForm) evaluationForm.reset();
+            clearEvaluationRatings();
             
             // Show evaluation form, hide results
             if (evaluationSection) evaluationSection.classList.remove('hidden');
@@ -885,3 +937,6 @@ function setupEventHandlers(strings) {
 window.buildEvaluationSection = buildEvaluationSection;
 window.buildResultsSection = buildResultsSection;
 window.setupEventHandlers = setupEventHandlers;
+window.saveEvaluationRatings = saveEvaluationRatings;
+window.restoreEvaluationRatings = restoreEvaluationRatings;
+window.clearEvaluationRatings = clearEvaluationRatings;
