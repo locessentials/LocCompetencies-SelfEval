@@ -1,10 +1,8 @@
 // resource-loader.js - Updated to load career paths config separately
 //
 // LANGUAGE SWITCHING CONFIGURATION:
-// To enable Spanish localization after translation is complete, find the 
-// SPANISH_COMING_SOON constant in the changeLanguage() method (around line 30)
-// and set it to false:
-//     const SPANISH_COMING_SOON = false;
+// Selecting 'es-MX' automatically checks whether strings_es-mx.json is available.
+// If missing or empty, a "coming soon" alert is shown and the dropdown resets.
 //
 (function() {
     // ResourceLoader class
@@ -30,24 +28,44 @@
       getCurrentLanguage() {
         return window.location.pathname.toLowerCase().includes('_es-mx') ? 'es-MX' : 'en-US';
       }
+
+      // Check whether Spanish strings file exists and has content
+      async checkSpanishStringsAvailable() {
+        try {
+          const response = await fetch('strings_es-mx.json', { cache: 'no-store' });
+          if (!response.ok) {
+            return false;
+          }
+          const data = await response.json();
+          return Boolean(data && typeof data === 'object' && Object.keys(data).length > 0);
+        } catch (error) {
+          console.warn('Spanish strings file not available:', error);
+          return false;
+        }
+      }
       
       // Language change handler
-      changeLanguage(language) {
+      async changeLanguage(language) {
         console.log(`Changing language to: ${language}`);
         
-        // CONFIGURATION: Set to true to show "coming soon" message for Spanish
-        // Set to false when Spanish localization is complete and ready to use
-        const SPANISH_COMING_SOON = false;
-        
-        // Check if Spanish is selected and show localization activity message
-        if (language === 'es-MX' && SPANISH_COMING_SOON) {
-          alert('¡Próximamente! Spanish localization will be added as a hands-on activity in the Website Localization class. Students will practice localizing this application as part of their coursework.');
-          // Reset the dropdown to current language
-          const languageSelect = document.getElementById('language-select');
-          if (languageSelect) {
-            languageSelect.value = this.currentLanguage;
+        const languageSelect = document.getElementById('language-select');
+
+        // Check if Spanish is selected and verify strings_es-mx.json exists
+        if (language === 'es-MX') {
+          const hasSpanishStrings = await this.checkSpanishStringsAvailable();
+
+          if (!hasSpanishStrings) {
+            alert('¡Próximamente! Spanish localization will be added as a hands-on activity in the Website Localization class. Students will practice localizing this application as part of their coursework.');
+            if (languageSelect) {
+              languageSelect.value = this.currentLanguage;
+            }
+            return;
           }
-          return;
+        }
+
+        // Save in-progress ratings before navigating to another page
+        if (typeof window.saveEvaluationRatings === 'function') {
+          window.saveEvaluationRatings();
         }
         
         // Language file mapping
@@ -323,6 +341,10 @@
             
             if (typeof window.setupEventHandlers === 'function') {
               window.setupEventHandlers(this.strings);
+            }
+
+            if (typeof window.restoreEvaluationRatings === 'function') {
+              window.restoreEvaluationRatings();
             }
           } catch (error) {
             console.error('Error initializing UI components:', error);
